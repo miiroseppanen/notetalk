@@ -126,6 +126,26 @@ loitsu.sh                deploy script
 
 Open maiden (`http://norns.local`, or `norns-shield.local`) to see Lua errors. For SuperCollider errors, SSH in and run `journalctl -f`.
 
+## Related work
+
+notetalk is a real-time **pitch-to-MIDI** (also called audio-to-MIDI or voice-to-MIDI) tool built on **onset detection** and **pitch tracking**. Musically it sits close to the idea of the **speech melody**: hearing the pitch contour of ordinary speech as a tune.
+
+Inspiration:
+
+- **Leoš Janáček** spent decades notating the melodies of everyday speech (*nápěvky mluvy*, "speech tunes") and used them in his operas. ([Language Log](https://languagelog.ldc.upenn.edu/nll/?p=3421))
+- **Steve Reich, *Different Trains*** (1988), for string quartet and tape, doubles recorded interview speech with the instruments.
+- **Hermeto Pascoal, *Som da Aura*** ("sound of the aura"): pieces that harmonize recorded speech as melody, starting with "Tiruliruli" (1984), a football commentator's goal call. ([IASPM Journal](https://iaspmjournal.net/index.php/IASPM_Journal/article/view/1005))
+
+Similar tools:
+
+- **[Vochlea Dubler 2](https://vochlea.com)**: real-time voice to MIDI with key lock, chords that follow the sung melody, pitch bend, CCs from vowels and loudness, and trained beatbox triggers.
+- **[Jam Origin MIDI Guitar](https://jamorigin.com)**: polyphonic guitar (and other instrument) to MIDI/MPE.
+- **[imitone](https://imitone.itch.io/imitone)**: sing, hum or whistle to MIDI.
+- **Sonuus i2M musicport**: hardware converter from any monophonic instrument or voice to MIDI.
+- **Ableton Live, Convert Melody to MIDI** and **[Celemony Melodyne](https://www.celemony.com)**: offline audio-to-note conversion.
+
+Unlike these, notetalk runs standalone on norns, aims at speech rather than singing, and turns the result straight into music on the device: scales, harmony, chords with voice leading, a pedal note, loops and a grid.
+
 ## Roadmap
 
 - File playback as a source (besides the input)
