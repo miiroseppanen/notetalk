@@ -10,3 +10,5 @@
 *-prev*/
 *.bak
 tmp/
+samples/incoming/
+samples/*.mp3

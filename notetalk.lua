@@ -74,7 +74,7 @@ end
 
 -- Sample loops bundled with the script (see README for sources)
 local SAMPLE_DIR = _path.code .. "notetalk/samples/"
-local DEFAULT_SAMPLE = SAMPLE_DIR .. "jfk_inaugural.wav"
+local DEFAULT_SAMPLE = SAMPLE_DIR .. "apollo11_eagle_landed.wav"
 local SOURCES = {"input", "sample", "input + sample"}
 
 local function fold_into_range(note, lo, hi)

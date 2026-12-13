@@ -9,7 +9,7 @@ Runs on the original norns and on norns shield (Raspberry Pi 3). Speech is the m
 ## Features
 
 - **Speech to notes.** Onset detection and pitch tracking run in SuperCollider; each syllable becomes one note.
-- **Sample loops.** Besides the input, notetalk can analyse a looping sample file, so you can try it without a microphone. Three short loops are included (a historic speech, a reading and a whale song), and any WAV works. With dry/wet below 100% you hear the speech with its own harmony, in the spirit of Hermeto Pascoal's *Som da Aura*.
+- **Sample loops.** Besides the input, notetalk can analyse a looping sample file, so you can try it without a microphone. Four short loops are included (Apollo 11 radio, an English and a Japanese reading, and crowd chatter), and any WAV works. With dry/wet below 100% you hear the speech with its own harmony, in the spirit of Hermeto Pascoal's *Som da Aura*.
 - **Glides and stickiness.** The voice's glide between syllables bends the sounding note (synth and MIDI pitch bend), and stickiness keeps a note from flickering when the voice wobbles around it.
 - **Voice as a controller.** Loudness and vowel brightness ("oo" is dark, "ee" bright) open and close the synth filter, and can go out as two MIDI CCs.
 - **Consonant drums.** Syllables with no pitch (s, t, k, breaths) can play kick, snare or hat, sorted by how bright they are.
@@ -111,13 +111,14 @@ Phrases record notes, not audio, so they cost almost no CPU. They are not saved 
 
 ## Samples
 
-The `samples` folder holds three short mono loops (48 kHz WAV), trimmed and level-matched for notetalk:
+The `samples` folder holds four short mono loops (48 kHz WAV), trimmed and level-matched for notetalk:
 
 | File | Source | License |
 | --- | --- | --- |
-| `jfk_inaugural.wav` | John F. Kennedy, inaugural address, 20 January 1961 ("ask not what your country can do for you…"), 11 s. Taken from the test audio of [openai/whisper](https://github.com/openai/whisper/blob/main/tests/jfk.flac). | Recording of a U.S. federal government event, believed to be in the public domain |
+| `apollo11_eagle_landed.wav` | Apollo 11 lunar landing, 20 July 1969: air-to-ground radio, "Houston, Tranquility Base here. The Eagle has landed." 15 s, from [NASA historical sounds](https://www.nasa.gov/historical-sounds/) | Public domain (NASA material is generally not subject to copyright) |
 | `austen_reading.wav` | Jane Austen, *Sense and Sensibility*, chapter 18, read by Heather Barnett for LibriVox; from the [LibriSpeech](https://www.openslr.org/12/) corpus (198-209-0000) via [librosa/data](https://github.com/librosa/data), 14 s | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (LibriSpeech, Panayotov et al.) |
-| `humpback_song.wav` | Humpback whale song, Glacier Bay National Park, recorded by Chris Gabriele (NPS), 13 November 2020; 24 s excerpt via [librosa/data](https://github.com/librosa/data) | Public domain ([NPS](https://www.nps.gov/glba/learn/nature/soundclips.htm)) |
+| `japanese_akai_rosoku.wav` | Ogawa Mimei, *Akai Rōsoku to Ningyo* (The Red Candle and the Mermaid), read in Japanese by ekzemplaro for LibriVox ([archive.org](https://archive.org/details/akai_rosoku_um_librivox)), 18 s | Public domain (LibriVox recording and text) |
+| `crowd_chatter.wav` | "1 minute at the alexa mall in berlin" by thore, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:1_minute_at_the_alexa_mall_in_berlin.ogg), 20 s excerpt | Public domain (released by the author) |
 
 ## Install
 
