@@ -10,6 +10,8 @@ echo "[1/2] Deploy ${APP_NAME} -> ${N_USER}@${N_HOST}:${APP_DIR}"
 rsync -avz \
   --exclude '.git' \
   --exclude '.cursor' \
+  --exclude '.gitignore' \
+  --exclude '.DS_Store' \
   --exclude 'node_modules' \
   "./" "${N_USER}@${N_HOST}:${APP_DIR}/"
 

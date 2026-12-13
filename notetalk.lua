@@ -1,26 +1,24 @@
 -- notetalk
 -- voice in, notes out
 --
--- phase 0 prototype
+-- Speak, sing or play into
+-- the input. Each syllable
+-- becomes a note on the
+-- internal synth and/or MIDI.
 --
--- E1 harmony
+-- E1 harmony (incl. chord)
 -- E2 sensitivity
--- E3 octave (transpose in 12 st steps;
---    semitones in PARAMS > pitch)
+-- E3 octave
 -- K2 pedal note on/off
 -- K3 listen on/off
 -- K2+K3 all notes off
 --
 -- hold K1:
 -- E1 polyphony
--- E2 note length
+-- E2 note / chord length
 -- E3 dry/wet
 -- K2 quantize on/off
 -- K3 next synth preset
---
--- Speak or play into the input.
--- Each syllable becomes a note on
--- the internal synth and/or MIDI.
 --
 -- grid (16x8):
 -- rows 1-7 notes of the scale
