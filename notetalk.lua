@@ -36,11 +36,13 @@ local Voices = include("lib/voices")
 local Presets = include("lib/presets")
 local GridUI = include("lib/grid_ui")
 local ScreenUI = include("lib/screen_ui")
+local Expression = include("lib/expression")
 
 local detector
 local voices
 local gridui
 local ui
+local expr
 local redraw_metro
 local dirty = true
 
@@ -63,10 +65,17 @@ local function onset_threshold(s)
   return 0.525 * (0.005 / 0.525) ^ ((s - 0.5) / 0.5)
 end
 
+local function amp_floor(s) return 0.0005 + 0.05 * (1 - s) ^ 2 end
+
 local function apply_sensitivity(s)
   engine.onset_threshold(onset_threshold(s))
-  engine.amp_floor(0.0005 + 0.05 * (1 - s) ^ 2)
+  engine.amp_floor(amp_floor(s))
 end
+
+-- Sample loops bundled with the script (see README for sources)
+local SAMPLE_DIR = _path.code .. "notetalk/samples/"
+local DEFAULT_SAMPLE = SAMPLE_DIR .. "jfk_inaugural.wav"
+local SOURCES = {"input", "sample", "input + sample"}
 
 local function fold_into_range(note, lo, hi)
   if hi - lo < 12 then return util.clamp(note, lo, hi) end
@@ -139,7 +148,7 @@ local function play_chord(q, vel, source)
   local vels = {}
   for i, n in ipairs(voiced) do
     vels[i] = vel * ((n == q or i == 1) and 1 or params:get("harmony_level"))
-    voices:play(n, vels[i], false, true)
+    voices:play(n, vels[i], false, true, { role = "chord" })
   end
   chord.notes, chord.upper, chord.vels, chord.root = voiced, notes, vels, pcs[1]
   hold_chord()
@@ -175,7 +184,7 @@ end
 local function pedal_strike()
   voices:release_pedal()
   pedal.note = pedal_pick()
-  voices:play(pedal.note, params:get("pedal_level"), "pedal")
+  voices:play(pedal.note, params:get("pedal_level"), "pedal", false, { role = "chord" })
   dirty = true
 end
 
@@ -202,9 +211,10 @@ end
 
 -- Plays a note that is already on the scale, with its harmony notes.
 -- source: "voice" (speech), "grid" (tap) or "phrase" (grid loop)
-local function play_note(q, vel, source)
+local function play_note(q, vel, source, ref)
   if Scales.harmony_names[params:get("harmony")] == "chord" then
     play_chord(q, vel, source)
+    if expr then expr:note_started(nil, false, 0) end
     return
   end
   last.chord = nil
@@ -225,32 +235,64 @@ local function play_note(q, vel, source)
   local vels = {}
   -- latch: the new chord replaces the ringing one
   if voices.latch then voices:release_unfrozen() end
+  -- speech notes follow the voice's glide (pitch bend); harmony notes
+  -- bend along on the synth, and go to the chord MIDI channel
+  local bend = ref ~= nil and params:get("bend_range") > 0
+  if expr then
+    expr:note_started(ref, bend, voices.latch and math.huge or voices.note_length)
+  end
   for i, n in ipairs(chord) do
     vels[i] = (i == 1) and vel or hvel
-    voices:play(n, vels[i])
+    voices:play(n, vels[i], false, false, { role = (i == 1) and "melody" or "chord", bend = bend })
   end
   if gridui then gridui:played(chord, vels, source) end
   last.note, last.at = q, util.time()
   dirty = true
 end
 
+local sticky = nil   -- { m = detected midi + transpose, q = note } of the last speech note
+
 local function handle_note(ev)
   if gridui and not gridui.listen then return end
+  local vel = util.clamp(util.linlin(0, 0.3, 0.25, 1, ev.amp), 0.25, 1)
+  local div = QUANTIZE_BEATS[QUANTIZE_NAMES[params:get("quantize")]]
+
+  -- consonants (no pitch) play drums, if they are on
+  if ev.unvoiced then
+    if params:get("drums") == 1 then return end
+    local kind = Expression.drum_kind(ev.centroid)
+    if div then
+      clock.run(function() clock.sync(div); expr:drum(kind, vel) end)
+    else
+      expr:drum(kind, vel)
+    end
+    if ui then ui:drum(kind) end
+    return
+  end
+
+  expr:learn(ev.midi)
   -- with notes held on the grid, speech only gives the rhythm
   local q = gridui and gridui:next_held()
+  local ref = nil
   if q == nil then
     local m = ev.midi + params:get("transpose")
-    q = Scales.quantize(m, Scales.names[params:get("scale")], params:get("root") - 1)
-    q = fold_into_range(q, params:get("note_min"), params:get("note_max"))
+    -- stickiness: stay on the last note while the voice is near it
+    local reach = 0.5 + params:get("stickiness")
+    if sticky and params:get("stickiness") > 0 and math.abs(m - sticky.m) < reach then
+      q = sticky.q
+    else
+      q = Scales.quantize(m, Scales.names[params:get("scale")], params:get("root") - 1)
+      q = fold_into_range(q, params:get("note_min"), params:get("note_max"))
+      sticky = { m = m, q = q }
+    end
+    ref = ev.midi
   end
-  local vel = util.clamp(util.linlin(0, 0.3, 0.25, 1, ev.amp), 0.25, 1)
   local hz = ev.hz
   local function play()
-    play_note(q, vel, "voice")
+    play_note(q, vel, "voice", ref)
     last.hz = hz
   end
 
-  local div = QUANTIZE_BEATS[QUANTIZE_NAMES[params:get("quantize")]]
   if div == nil then
     play()
     return
@@ -272,8 +314,9 @@ end
 
 local function osc_in(path, args, from)
   if path == "/notetalk/pitch" then
-    local ev = detector:pitch(util.time(), args[1], args[2], args[3])
+    local ev = detector:pitch(util.time(), args[1], args[2], args[3], args[4], args[5])
     if ev then handle_note(ev) end
+    if expr then expr:frame(detector, amp_floor(params:get("sensitivity"))) end
   elseif path == "/notetalk/onset" then
     local ev = detector:onset(util.time(), args[3])
     if ev then handle_note(ev) end
@@ -282,7 +325,22 @@ local function osc_in(path, args, from)
 end
 
 local function add_params()
-  params:add_separator("notetalk_input", "input")
+  params:add_separator("notetalk_input", "source")
+  params:add_option("source", "source", SOURCES, 1)
+  params:set_action("source", function(v)
+    engine.in_level(v ~= 2 and 1 or 0)
+    engine.file_level(v ~= 1 and 1 or 0)
+    if v ~= 1 then engine.file_restart() end
+    dirty = true
+  end)
+  params:add_file("sample_file", "sample", DEFAULT_SAMPLE)
+  params:set_action("sample_file", function(path)
+    if path and path ~= "" and path ~= "-" and util.file_exists(path) then engine.file_load(path) end
+  end)
+  params:add_control("sample_speed", "sample speed", controlspec.new(0.25, 2, "exp", 0, 1, "x"))
+  params:set_action("sample_speed", function(v) engine.file_rate(v) end)
+  params:add_trigger("sample_restart", "restart sample")
+  params:set_action("sample_restart", function() engine.file_restart() end)
   params:add_control("gain", "input gain", controlspec.new(0, 8, "lin", 0, 1, "x"))
   params:set_action("gain", function(v) engine.gain(v) end)
 
@@ -329,6 +387,39 @@ local function add_params()
     play_note(Scales.quantize(note, Scales.names[params:get("scale")], params:get("root") - 1), 0.6, "voice")
   end)
 
+  params:add_separator("notetalk_expr", "expression")
+  params:add_control("stickiness", "stickiness", controlspec.new(0, 1, "lin", 0.01, 0.2, ""))
+  params:add_number("bend_range", "bend range", 0, 12, 2, function(p)
+    return p:get() == 0 and "off" or (p:get() .. " st") end)
+  params:set_action("bend_range", function(v) if v == 0 and expr then expr:send_bend(0) end end)
+  params:add_control("glide", "bend smoothing", controlspec.new(0.005, 0.5, "exp", 0, 0.04, "s"))
+  params:set_action("glide", function(v) engine.glide(v) end)
+  params:add_control("loud_filter", "loudness > filter", controlspec.new(0, 2, "lin", 0.01, 0.5, "oct"))
+  params:set_action("loud_filter", function(v) engine.loud_amt(v) end)
+  params:add_control("vowel_filter", "vowel > filter", controlspec.new(0, 2, "lin", 0.01, 1, "oct"))
+  params:set_action("vowel_filter", function(v) engine.bright_amt(v) end)
+  params:add_option("cc_out", "midi cc out", {"off", "on"}, 1)
+  params:add_number("cc_loud", "loudness cc", 0, 127, 11)
+  params:add_number("cc_bright", "vowel cc", 0, 127, 74)
+  params:add_number("midi_bend_range", "midi bend range", 1, 24, 2, function(p) return p:get() .. " st" end)
+  params:add_trigger("key_from_voice", "key from voice")
+  params:set_action("key_from_voice", function()
+    local root, mode = expr:estimate_key()
+    if root == nil then
+      ui:toast("SPEAK FIRST")
+      return
+    end
+    params:set("root", root + 1)
+    for i, n in ipairs(Scales.names) do if n == mode then params:set("scale", i) end end
+    ui:toast("KEY " .. Scales.note_names[root + 1] .. (mode == "minor" and " MIN" or " MAJ"))
+  end)
+
+  params:add_separator("notetalk_drums", "consonant drums")
+  params:add_option("drums", "drums", {"off", "on"}, 1)
+  params:add_number("drum_split", "kick / snare split", 800, 4000, 1800, function(p) return p:get() .. " hz" end)
+  params:add_control("drum_level", "drum level", controlspec.new(0, 1, "lin", 0.01, 0.7, ""))
+  params:add_number("drum_channel", "drum midi channel", 1, 16, 10)
+
   params:add_separator("notetalk_timing", "timing")
   -- tempo and sync source (internal, MIDI, link, crow) are in PARAMS > CLOCK
   params:add_option("quantize", "quantize", QUANTIZE_NAMES, 1)
@@ -363,6 +454,9 @@ local function add_params()
   params:set_action("midi_device", function(v) voices:all_off(); voices:set_midi_device(v) end)
   params:add_number("midi_channel", "midi channel", 1, 16, 1)
   params:set_action("midi_channel", function(v) voices:all_off(); voices.midi_ch = v end)
+  params:add_number("chord_channel", "chord midi channel", 0, 16, 0, function(p)
+    return p:get() == 0 and "same" or tostring(p:get()) end)
+  params:set_action("chord_channel", function(v) voices:all_off(); voices.chord_ch = v end)
 
   params:add_separator("notetalk_pedal", "pedal note (K2)")
   params:add_option("pedal_period", "pedal period", PEDAL_PERIODS, 3)
@@ -401,6 +495,7 @@ function init()
   detector = Detector.new()
   voices = Voices.new()
   voices:set_midi_device(1)
+  expr = Expression.new(voices)
 
   add_params()
   params:bang()
@@ -424,6 +519,7 @@ function init()
     gridui = gridui,
     quantize_name = function() return QUANTIZE_NAMES[params:get("quantize")] end,
     preset_name = function() return Presets.names[params:get("synth_preset")] end,
+    source = function() return params:get("source") end,
   })
 
   osc.event = osc_in

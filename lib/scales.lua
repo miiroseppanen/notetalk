@@ -186,4 +186,43 @@ function Scales.voice_lead(pcs, prev, anchor, lo, hi)
   return best or Scales.voice_lead(pcs, nil, anchor, lo, hi)
 end
 
+-- Key from voice --------------------------------------------------------
+
+-- Krumhansl-Kessler key profiles (major, minor), from the tonic up.
+local PROFILE = {
+  major = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88},
+  minor = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17},
+}
+
+local function correlation(a, b)
+  local n, ma, mb = #a, 0, 0
+  for i = 1, n do ma, mb = ma + a[i] / n, mb + b[i] / n end
+  local num, da, db = 0, 0, 0
+  for i = 1, n do
+    num = num + (a[i] - ma) * (b[i] - mb)
+    da = da + (a[i] - ma) ^ 2
+    db = db + (b[i] - mb) ^ 2
+  end
+  if da == 0 or db == 0 then return 0 end
+  return num / math.sqrt(da * db)
+end
+
+-- hist: pitch class (0..11) -> weight. Returns root (0..11), "major" or
+-- "minor" and the correlation (-1..1), or nil when there is no data.
+function Scales.estimate_key(hist)
+  local h, total = {}, 0
+  for pc = 0, 11 do h[pc + 1] = hist[pc] or 0; total = total + h[pc + 1] end
+  if total == 0 then return nil end
+  local best_root, best_mode, best_r = nil, nil, -2
+  for root = 0, 11 do
+    for _, mode in ipairs({"major", "minor"}) do
+      local rot = {}
+      for i = 0, 11 do rot[i + 1] = h[((i + root) % 12) + 1] end
+      local r = correlation(rot, PROFILE[mode])
+      if r > best_r then best_root, best_mode, best_r = root, mode, r end
+    end
+  end
+  return best_root, best_mode, best_r
+end
+
 return Scales

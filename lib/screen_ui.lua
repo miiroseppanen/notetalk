@@ -54,31 +54,41 @@ function ScreenUI.new(ctx)
   self.ctx = ctx
   self.pitch = {}          -- ring buffers, one entry per column
   self.note = {}
+  self.drums = {}           -- consonant drum hits per column (0 kick, 1 snare, 2 hat)
+  self.drum_pending = nil
+  self.toast_text, self.toast_until = nil, 0
   self.head = 0
   self.center = 60         -- ribbon center note, follows the played notes
   self.touched = { 0, 0, 0 }
   self.onset_flash = 0
-  self.panic_flash = 0
-  for i = 1, RIB_W do self.pitch[i], self.note[i] = false, false end
+  for i = 1, RIB_W do self.pitch[i], self.note[i], self.drums[i] = false, false, false end
   return self
 end
 
 function ScreenUI:touch(n) self.touched[n] = util.time() end
 function ScreenUI:onset() self.onset_flash = 4 end
-function ScreenUI:panic() self.panic_flash = 10 end
+function ScreenUI:panic() self:toast("ALL NOTES OFF") end
+function ScreenUI:drum(kind) self.drum_pending = kind end
+
+-- a short message in an inverted box over the screen
+function ScreenUI:toast(text, seconds)
+  self.toast_text = text
+  self.toast_until = util.time() + (seconds or 1.2)
+end
 
 -- Called once per screen frame: push one column into the ribbon.
 function ScreenUI:tick()
   local ctx = self.ctx
   local det = ctx.detector
   if self.onset_flash > 0 then self.onset_flash = self.onset_flash - 1 end
-  if self.panic_flash > 0 then self.panic_flash = self.panic_flash - 1 end
 
   self.head = self.head % RIB_W + 1
   local h = self.head
   local p = false
   if det.hz > 0 and det.clarity >= det.min_clarity then p = Scales.hz_to_midi(det.hz) end
   self.pitch[h] = p
+  self.drums[h] = self.drum_pending or false
+  self.drum_pending = nil
 
   -- a note bar lasts for the note length (or until the next note with latch)
   local last = ctx.last
@@ -154,9 +164,14 @@ function ScreenUI:draw_header()
   local ctx = self.ctx
   local g = ctx.gridui
 
-  -- mic icon and input level (7 ticks)
-  rect(1, 1, 3, 4, 10)
-  rect(2, 5, 1, 1, 10)
+  -- source icon (mic = input, reel = sample) and level (7 ticks)
+  if ctx.source() == 1 then
+    rect(1, 1, 3, 4, 10)
+    rect(2, 5, 1, 1, 10)
+  else
+    box(0, 1, 5, 5, 10)
+    rect(2, 3, 1, 1, 10)
+  end
   local lvl = math.floor(util.clamp(math.sqrt(ctx.detector.amp) * 2, 0, 1) * 7 + 0.5)
   for i = 0, 6 do rect(6 + i * 2, 2, 1, 3, i < lvl and 13 or 2) end
 
@@ -263,6 +278,16 @@ function ScreenUI:draw_ribbon()
     if n and start == nil then start, run_note, run_l, run_tall = i, n, l, tall end
   end
   flush(RIB_W + 1)
+
+  -- consonant drums as ticks along the top edge: hat short, snare
+  -- medium, kick long
+  for i = 1, RIB_W do
+    local k = self.drums[(self.head + i - 1) % RIB_W + 1]
+    if k then
+      local h = (k == 2) and 1 or ((k == 1) and 2 or 3)
+      rect(RIB_X + i - 1, RIB_Y, 1, h, 12)
+    end
+  end
 
   rect(RIB_X + RIB_W + 1, RIB_Y, 1, RIB_H, 2)
 end
@@ -373,9 +398,10 @@ function ScreenUI:redraw(shift, values)
   self:draw_panel()
   self:draw_encoders(shift, values)
 
-  if self.panic_flash > 0 then
-    rect(34, 22, 60, 15, 15)
-    text(64 - screen.text_extents("ALL NOTES OFF") / 2, 32, "ALL NOTES OFF", 0)
+  if self.toast_text and util.time() < self.toast_until then
+    local w = screen.text_extents(self.toast_text) + 10
+    rect(64 - w // 2, 22, w, 15, 15)
+    text(64 - (w - 10) // 2, 32, self.toast_text, 0)
   end
   screen.update()
 end
