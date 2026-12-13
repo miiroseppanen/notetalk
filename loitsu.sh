@@ -7,9 +7,8 @@ APP_NAME="notetalk"
 APP_DIR="/home/${N_USER}/dust/code/${APP_NAME}"
 
 echo "[1/2] Deploy ${APP_NAME} -> ${N_USER}@${N_HOST}:${APP_DIR}"
-# --delete removes files from the norns copy that are gone here (old
-# samples etc.); excluded paths are left alone on norns.
-rsync -avz --delete \
+# No --delete: files on norns that are gone here stay until removed by hand.
+rsync -avz \
   --exclude '.git' \
   --exclude '.cursor' \
   --exclude '.gitignore' \
