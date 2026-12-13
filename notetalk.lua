@@ -127,6 +127,24 @@ local function hold_chord()
   end)
 end
 
+-- Move the sounding chord by d semitones at once (octave shift on E3),
+-- so the change is heard now and the next chord is voice-led from the
+-- new register instead of pulling back to the old one.
+local function shift_chord(d)
+  if d == 0 or not chord.notes then return end
+  local moved = {}
+  for i, n in ipairs(chord.notes) do moved[i] = n + d end
+  if math.min(table.unpack(moved)) < 0 or math.max(table.unpack(moved)) > 127 then return end
+  voices:release_notes(chord.notes)
+  for i, n in ipairs(moved) do
+    voices:play(n, chord.vels[i], false, true, { role = "chord" })
+  end
+  for i, n in ipairs(chord.upper) do chord.upper[i] = n + d end
+  chord.notes = moved
+  if last.note then last.note = last.note + d end
+  dirty = true
+end
+
 local function play_chord(q, vel, source)
   local scale = Scales.names[params:get("scale")]
   local root = params:get("root") - 1
@@ -386,7 +404,12 @@ local function add_params()
 
   params:add_separator("notetalk_pitch", "pitch")
   params:add_number("transpose", "transpose", -36, 36, 0, function(p) return string.format("%+d st", p:get()) end)
-  params:set_action("transpose", function() dirty = true end)
+  local prev_transpose = 0
+  params:set_action("transpose", function(v)
+    if Scales.harmony_names[params:get("harmony")] == "chord" then shift_chord(v - prev_transpose) end
+    prev_transpose = v
+    dirty = true
+  end)
   params:add_option("scale", "scale", Scales.names, 4)
   params:add_option("root", "root", Scales.note_names, 1)
   params:add_number("note_min", "lowest note", 0, 127, 36, function(p) return Scales.note_name(p:get()) end)
