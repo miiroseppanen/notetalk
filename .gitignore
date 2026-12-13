@@ -1,0 +1,12 @@
+# macOS / editors
+.DS_Store
+.cursor/
+.vscode/
+.idea/
+*.swp
+*~
+
+# local backups and scratch
+*-prev*/
+*.bak
+tmp/
