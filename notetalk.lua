@@ -74,7 +74,18 @@ end
 
 -- Sample loops bundled with the script (see README for sources)
 local SAMPLE_DIR = _path.code .. "notetalk/samples/"
-local DEFAULT_SAMPLE = SAMPLE_DIR .. "apollo11_eagle_landed.wav"
+local DEFAULT_SAMPLE = SAMPLE_DIR .. "japanese_akai_rosoku.wav"
+-- the synth starts on this preset; its values are the synth param defaults
+local DEFAULT_PRESET = "soft keys"
+local DEFAULTS = Presets.values[DEFAULT_PRESET]
+
+local function index_of(list, value)
+  for i, v in ipairs(list) do
+    if v == value then return i end
+  end
+  return 1
+end
+
 local SOURCES = {"input", "sample", "input + sample"}
 
 local function fold_into_range(note, lo, hi)
@@ -326,7 +337,7 @@ end
 
 local function add_params()
   params:add_separator("notetalk_input", "source")
-  params:add_option("source", "source", SOURCES, 1)
+  params:add_option("source", "source", SOURCES, 3)
   params:set_action("source", function(v)
     engine.in_level(v ~= 2 and 1 or 0)
     engine.file_level(v ~= 1 and 1 or 0)
@@ -346,14 +357,14 @@ local function add_params()
 
   params:add_separator("notetalk_mix", "mix")
   -- 0 = only the input, 1 = only the synth; equal-power crossfade
-  params:add_control("mix", "dry/wet", controlspec.new(0, 1, "lin", 0.01, 1, ""))
+  params:add_control("mix", "dry/wet", controlspec.new(0, 1, "lin", 0.01, 0.79, ""))
   params:set_action("mix", function(v)
     -- exact zeros at the ends: 100% must not leak any input
     engine.dry(v >= 1 and 0 or math.cos(v * math.pi / 2))
     engine.wet(v <= 0 and 0 or math.sin(v * math.pi / 2))
     dirty = true
   end)
-  params:add_control("synth_reverb", "reverb", controlspec.new(0, 1, "lin", 0.01, 0.15, ""))
+  params:add_control("synth_reverb", "reverb", controlspec.new(0, 1, "lin", 0.01, DEFAULTS.synth_reverb, ""))
   params:set_action("synth_reverb", function(v) engine.reverb(v) end)
   params:add_control("synth_room", "reverb size", controlspec.new(0, 1, "lin", 0.01, 0.7, ""))
   params:set_action("synth_room", function(v) engine.room(v) end)
@@ -376,7 +387,7 @@ local function add_params()
   params:add_separator("notetalk_pitch", "pitch")
   params:add_number("transpose", "transpose", -36, 36, 0, function(p) return string.format("%+d st", p:get()) end)
   params:set_action("transpose", function() dirty = true end)
-  params:add_option("scale", "scale", Scales.names, 6)
+  params:add_option("scale", "scale", Scales.names, 4)
   params:add_option("root", "root", Scales.note_names, 1)
   params:add_number("note_min", "lowest note", 0, 127, 36, function(p) return Scales.note_name(p:get()) end)
   params:add_number("note_max", "highest note", 0, 127, 84, function(p) return Scales.note_name(p:get()) end)
@@ -436,14 +447,14 @@ local function add_params()
   params:add_separator("notetalk_voice", "voices")
   params:add_number("polyphony", "polyphony", 1, 8, 4)
   params:set_action("polyphony", function(v) voices:set_polyphony(v); dirty = true end)
-  params:add_option("harmony", "harmony", Scales.harmony_names, 1)
+  params:add_option("harmony", "harmony", Scales.harmony_names, #Scales.harmony_names)
   params:set_action("harmony", function(v)
     if Scales.harmony_names[v] ~= "chord" then release_chord(); last.chord = nil end
     dirty = true
   end)
-  params:add_control("harmony_level", "harmony level", controlspec.new(0, 1, "lin", 0.01, 0.7, ""))
-  params:add_control("chord_length", "chord length", controlspec.new(0.2, 16, "exp", 0, 3, "s"))
-  params:add_control("note_length", "note length", controlspec.new(0.02, 4, "exp", 0, 0.3, "s"))
+  params:add_control("harmony_level", "harmony level", controlspec.new(0, 1, "lin", 0.01, 0.94, ""))
+  params:add_control("chord_length", "chord length", controlspec.new(0.2, 16, "exp", 0, 0.77, "s"))
+  params:add_control("note_length", "note length", controlspec.new(0.02, 4, "exp", 0, DEFAULTS.note_length, "s"))
   params:set_action("note_length", function(v) voices.note_length = v end)
   params:add_option("output", "output", Voices.OUTPUTS, 1)
   params:set_action("output", function(v) voices:all_off(); voices.output = v end)
@@ -464,13 +475,15 @@ local function add_params()
   params:add_control("pedal_level", "pedal level", controlspec.new(0, 1, "lin", 0.01, 0.5, ""))
 
   params:add_separator("notetalk_synth", "synth")
-  params:add_option("synth_preset", "preset", Presets.names, 1)
+  params:add_option("synth_preset", "preset", Presets.names, index_of(Presets.names, DEFAULT_PRESET))
   params:set_action("synth_preset", function(v)
     -- not on load, so a saved PSET keeps its own synth settings
     if initialized then Presets.apply(Presets.names[v]) end
     dirty = true
   end)
   local function synth_control(id, name, spec, cmd)
+    -- start from the default preset's value where it has one
+    if DEFAULTS[id] ~= nil then spec.default = DEFAULTS[id] end
     params:add_control(id, name, spec)
     params:set_action(id, function(v) engine[cmd](v) end)
   end
