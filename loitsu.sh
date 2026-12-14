@@ -7,12 +7,16 @@ APP_NAME="notetalk"
 APP_DIR="/home/${N_USER}/dust/code/${APP_NAME}"
 
 echo "[1/2] Deploy ${APP_NAME} -> ${N_USER}@${N_HOST}:${APP_DIR}"
+# No --delete: files on norns that are gone here stay until removed by hand.
 rsync -avz \
   --exclude '.git' \
   --exclude '.cursor' \
   --exclude '.gitignore' \
   --exclude '.DS_Store' \
   --exclude 'node_modules' \
+  --exclude 'samples/incoming/' \
+  --exclude 'samples/*.mp3' \
+  --exclude 'samples/*.ogg' \
   "./" "${N_USER}@${N_HOST}:${APP_DIR}/"
 
 echo "[2/2] Try auto-load on Norns"

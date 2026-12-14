@@ -2,11 +2,15 @@
 -- Turns the engine's analysis stream into note events.
 --
 -- Input:  onset(now, amp)                  -- from /notetalk/onset
---         pitch(now, hz, clarity, amp)     -- from /notetalk/pitch (~50 Hz)
+--         pitch(now, hz, clarity, amp, centroid, flatness)
+--                                          -- from /notetalk/pitch (~50 Hz)
 -- Output: pitch() returns a note event when an onset window closes, and
 --         onset() returns one when a new onset cuts an open window short
 --         (so fast syllables are not lost):
 --         { midi = <fractional midi>, hz = <hz>, clarity = <0..1>, amp = <peak amp> }
+--         A window with no confident pitch (a consonant: s, t, k, a
+--         breath) gives an unvoiced event instead:
+--         { unvoiced = true, centroid = <mean hz>, amp = <peak amp> }
 --
 -- Phase 0 implements the "onset" trigger mode: every onset opens a short
 -- window, and the median pitch of the confident frames in that window
@@ -33,10 +37,13 @@ function Detector.new()
   self.window_end = 0
   self.frames = {}
   self.peak_amp = 0
+  self.cent_sum, self.cent_n = 0, 0
   -- live values for the UI
   self.hz = 0
   self.clarity = 0
   self.amp = 0
+  self.centroid = 0
+  self.flatness = 0
   return self
 end
 
@@ -45,7 +52,10 @@ function Detector:close_window()
   self.window_open = false
   local m = median(self.frames)
   self.frames = {}
-  if m == nil then return nil end
+  if m == nil then
+    if self.cent_n == 0 then return nil end
+    return { unvoiced = true, centroid = self.cent_sum / self.cent_n, amp = self.peak_amp }
+  end
   return {
     midi = m,
     hz = Scales.midi_to_hz(m),
@@ -63,12 +73,17 @@ function Detector:onset(now, amp)
   self.window_end = now + self.window
   self.frames = {}
   self.peak_amp = amp or 0
+  self.cent_sum, self.cent_n = 0, 0
   return ev
 end
 
-function Detector:pitch(now, hz, clarity, amp)
+function Detector:pitch(now, hz, clarity, amp, centroid, flatness)
   self.hz, self.clarity, self.amp = hz, clarity, amp
+  self.centroid, self.flatness = centroid or 0, flatness or 0
   if not self.window_open then return nil end
+  if centroid and centroid > 0 then
+    self.cent_sum, self.cent_n = self.cent_sum + centroid, self.cent_n + 1
+  end
 
   if amp > self.peak_amp then self.peak_amp = amp end
   if clarity >= self.min_clarity and hz > 0 then

@@ -24,6 +24,7 @@ function Voices.new()
   self.output = 1             -- index into Voices.OUTPUTS
   self.midi_dev = nil
   self.midi_ch = 1
+  self.chord_ch = 0           -- 0 = same channel as the melody
   self.slots = {}             -- slot -> { note, serial, clock_id, frozen, synth, midi, ch }
   self.serial = 0
   return self
@@ -62,8 +63,11 @@ end
 
 -- note: integer midi note, vel: 0..1, frozen: true = hold until
 -- unfreeze(), "pedal" = hold until release_pedal(),
--- hold: no timed note-off (chord mode releases the notes itself)
-function Voices:play(note, vel, frozen, hold)
+-- hold: no timed note-off (chord mode releases the notes itself),
+-- opts.role: "melody" (default) or "chord" (harmony, chord mode, pedal;
+-- goes to the chord MIDI channel), opts.bend: follows the pitch bend
+function Voices:play(note, vel, frozen, hold, opts)
+  opts = opts or {}
   -- retrigger instead of stacking: a second note-on for the same MIDI note
   -- would be cut by the first one's note-off. A frozen note is left alone,
   -- and the new note then skips MIDI for the same reason.
@@ -80,10 +84,12 @@ function Voices:play(note, vel, frozen, hold)
   end
   local slot = self:pick_slot()
   self.serial = self.serial + 1
-  local v = { note = note, serial = self.serial, ch = self.midi_ch, frozen = frozen }
+  local ch = self.midi_ch
+  if opts.role == "chord" and self.chord_ch > 0 then ch = self.chord_ch end
+  local v = { note = note, serial = self.serial, ch = ch, frozen = frozen }
 
   if self:use_synth() then
-    engine.note_on(slot, 440 * 2 ^ ((note - 69) / 12), vel)
+    engine.note_on(slot, 440 * 2 ^ ((note - 69) / 12), vel, opts.bend and 1 or 0)
     v.synth = true
   end
   if self:use_midi() and not midi_busy then
@@ -132,7 +138,7 @@ end
 -- hold notes (with their velocities) until unfreeze()
 function Voices:freeze(notes, vels)
   self:unfreeze()
-  for i, n in ipairs(notes) do self:play(n, vels[i], true) end
+  for i, n in ipairs(notes) do self:play(n, vels[i], true, false, { role = i > 1 and "chord" or "melody" }) end
 end
 
 function Voices:unfreeze()
@@ -154,6 +160,7 @@ function Voices:all_off()
   engine.all_off()
   if self.midi_dev then
     for ch = 1, 16 do self.midi_dev:cc(123, 0, ch) end
+    self.midi_dev:pitchbend(8192, self.midi_ch)
   end
 end
 
