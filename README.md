@@ -2,127 +2,32 @@
 
 *voice in, notes out*
 
-A [norns](https://monome.org/docs/norns/) script that turns incoming sound into notes in real time. Talk, sing or play into the input: notetalk detects each syllable or attack, finds its pitch, snaps it to a scale and plays it on the built-in synth, an external MIDI synth, or both. On top of that it can harmonize, play whole chords with voice leading, hold a pedal note on the clock, and be played from a grid.
+![notetalk in chord mode, turning a Japanese reading into C dorian chords](docs/images/screen-chord.png)
 
-Runs on the original norns and on norns shield (Raspberry Pi 3). Speech is the main use case.
+A [norns](https://monome.org/docs/norns/) script that turns speech into music in real time. Talk, sing or play into the input: notetalk detects each syllable or attack, finds its pitch, snaps it to a scale and plays it on the built-in synth, an external MIDI synth, or both. It can add harmony, turn the melody of your voice into whole chords, hold a pedal note under everything, and be played from a grid.
 
-## Features
+No microphone at hand? The script starts with a bundled speech loop, so you hear chords as soon as it loads.
 
-- **Speech to notes.** Onset detection and pitch tracking run in SuperCollider; each syllable becomes one note.
-- **Sample loops.** Besides the input, notetalk can analyse a looping sample file, so you can try it without a microphone. Four short loops are included (Apollo 11 radio, an English and a Japanese reading, and crowd chatter), and any WAV works. With dry/wet below 100% you hear the speech with its own harmony, in the spirit of Hermeto Pascoal's *Som da Aura*.
-- **Glides and stickiness.** The voice's glide between syllables bends the sounding note (synth and MIDI pitch bend), and stickiness keeps a note from flickering when the voice wobbles around it.
-- **Voice as a controller.** Loudness and vowel brightness ("oo" is dark, "ee" bright) open and close the synth filter, and can go out as two MIDI CCs.
-- **Consonant drums.** Syllables with no pitch (s, t, k, breaths) can play kick, snare or hat, sorted by how bright they are.
-- **Key from voice.** notetalk listens to the pitches you speak and can set the root and scale (major or minor) that fit them best.
-- **Scales.** chromatic, major, minor, dorian, mixolydian, pentatonic, minor pentatonic, any root, with a note range and octave shift.
-- **Harmony.** Scale-aware 3rd, 5th, triad, 7th chord, octave, power and open triad above each note.
-- **Chord mode.** Your pitch picks a scale degree and the diatonic triad on it plays like a pad, voiced with the least movement from the previous chord.
-- **Pedal note.** A long low note under everything, retriggered every beat, bar or few bars of the norns clock.
-- **Built-in synth.** Polyphonic (up to 8 voices) saw/square, sub, 2-operator FM and ladder filter with its own envelope, plus reverb and an input dry/wet. Seven presets: classic, soft keys, pluck, pad, bass, bell, chip.
-- **MIDI out.** To any MIDI device and channel, alone or together with the synth. Harmony, chords and the pedal note can go to their own channel, drums to another.
-- **Tempo quantize.** Notes wait for the next 1/4, 1/8, 1/8T, 1/16 or 1/16T step of the norns clock (internal, MIDI, Link or crow).
-- **Grid (16x8).** In-scale note field, "rhythm from voice, pitch from grid", four phrase loops, freeze, latch, listen and panic.
+**Contents:** [Requirements](#requirements) · [Install](#install) · [Quick start](#quick-start) · [Features](#features) · [Controls](#controls) · [Screen](#screen) · [Grid](#grid) · [Playing modes](#playing-modes) · [Params](#params) · [Troubleshooting](#troubleshooting) · [Samples](#samples) · [Files](#files) · [Related work](#related-work) · [Roadmap](#roadmap)
 
-## Controls
+## Requirements
 
-What you change while speaking is on the keys and encoders. Set-and-forget settings are in PARAMS.
-
-| Control | Action |
-| --- | --- |
-| E1 | harmony: single, 3rd, 5th, triad, 7th, octave, power, open triad, chord |
-| E2 | sensitivity |
-| E3 | octave up / down |
-| K2 | pedal note on / off |
-| K3 | listen on / off (when off, speech plays nothing) |
-| K2 + K3 | all notes off: stops loops, freeze and pedal |
-| K1 (hold) + E1 | polyphony (1–8) |
-| K1 (hold) + E2 | note length (chord length in chord mode) |
-| K1 (hold) + E3 | dry/wet |
-| K1 (hold) + K2 | quantize on / off |
-| K1 (hold) + K3 | next synth preset |
-
-norns passes K1 to scripts only after it has been held for about a quarter second (a short press opens the menu). Hold K1 until the encoder row turns white, then turn or press. K2 and K3 act when released, so pressing both for all notes off does not also toggle the pedal or listen.
-
-## Screen
-
-```
- mic level  onset  [L][P][F][H]  1/16                [ PRESET ]
- ------------------------------------------+------------------
-  voice ribbon                             |  big note or chord
-  dim line = detected pitch                |  voice pips
-  bright bars = played notes               |  root + scale
-  solid line = pedal, dashed = frozen      |
- ------------------------------------------+------------------
-  (o) E1 value       [#] E2 meter          /\ E3 value
-```
-
-- **Top row:** source (microphone = input, reel = sample) and level, onset blink, mode chips `L` listen, `P` pedal, `F` freeze, `H` latch ("hold"), quantize division and the synth preset.
-- **Voice ribbon:** the last ~4 seconds. Newest notes are brightest and the sounding note is taller. Dotted lines mark the root. Ticks along the top edge are consonant drums (short = hat, medium = snare, long = kick). The view follows what you play.
-- **Right panel:** the last note (or chord name in chord mode), one pip per voice (filled = sounding, dot = frozen or pedal, outline = free), root and scale.
-- **Encoder row:** each encoder has its own shape (E1 circle, E2 square, E3 triangle). The sensitivity meter shows the live input level, and the bright marker is the level gate that sensitivity sets. Turning an encoder shows its exact value for a moment. Holding K1 inverts the row and shows the shift page.
-
-## Grid
-
-The grid is a live surface: it plays and performs, and all settings stay in PARAMS. Only the 16x8 layout is supported.
-
-| Grid | Action |
-| --- | --- |
-| rows 1–7 | note field: only notes of the current scale. Columns step up the scale, each row is one octave above the row below it, the bottom row starts at the root at or below *lowest note*. Root notes are brighter, played notes flash. |
-| tap a note | play it (with harmony, to synth and/or MIDI) |
-| hold notes | speech gives only the rhythm: each syllable plays the next held note in turn |
-| row 8, keys 1–4 | phrase loops A–D. Empty slot: hold it and speak, release to start the loop (rounded up to whole bars, starts on the next bar). Full slot: tap = play / stop, hold 1 s = clear, hold + tap a note = move the phrase to start from that note. |
-| row 8, key 13 | FREEZE: hold the last chord as a drone; speech keeps playing on top with the remaining voices |
-| row 8, key 14 | LATCH: notes ring until the next note |
-| row 8, key 15 | LISTEN: lit = speech plays notes, dark = speech is ignored (same as K3) |
-| row 8, key 16 | PANIC: all notes off (same as K2 + K3) |
-
-Phrases record notes, not audio, so they cost almost no CPU. They are not saved with PSETs.
-
-## Params
-
-| Section | Params |
-| --- | --- |
-| source | source (input / sample / input + sample), sample file, sample speed, restart sample, input gain |
-| mix | dry/wet, reverb, reverb size |
-| detection | sensitivity, pitch confidence, pitch window, min note gap, lowest / highest input hz |
-| pitch | transpose (semitones), scale, root, lowest / highest note, test note |
-| expression | stickiness, bend range (off – 12 st), bend smoothing, loudness > filter, vowel > filter, midi cc out, loudness cc (11), vowel cc (74), midi bend range, key from voice |
-| consonant drums | drums on / off, kick / snare split, drum level, drum midi channel (10) |
-| timing | quantize (tempo and sync source are in PARAMS > CLOCK) |
-| voices | polyphony, harmony, harmony level, chord length, note length, output (synth / midi / both), midi device, midi channel, chord midi channel (same or 1–16) |
-| pedal note | pedal period (1 beat – 8 bars), pedal note (follow / key root / key fifth), pedal level |
-| synth | preset, level, saw > square, detune, sub, analog > fm, fm amount, fm ratio, cutoff, resonance, filter env, attack, decay, sustain, release, stereo spread |
-
-## Tips
-
-- Start with sensitivity around 50% and raise input gain until the input meter (top left) moves well when you speak.
-- If notes trigger on background noise, lower sensitivity. If syllables are missed, raise it. Above about 75% the onset detector gets very sensitive; for many notes also lower *min note gap*.
-- If notes come out at random pitches, raise *pitch confidence*.
-- **Chord mode** (harmony = chord): in C major your voice picks from C, Dm, Em, F, G, Am and Bdim. A chord rings until the next one, or for *chord length* without a new one, and the same chord again just keeps ringing. With 4 or more free voices the chord root is added below as a bass note. Try it with the pad preset and quantize.
-- **Pedal note** (K2): *follow* takes the root of the last chord (or the last note) at the start of each period; *key root* and *key fifth* stay put. It sits in the lowest octave of the note range and uses one voice, so give it polyphony to spare (5+ in chord mode).
-- **Starting point.** The script starts with source *input + sample*: the Japanese reading loops alongside the input and plays chords in C dorian on the *soft keys* preset, dry/wet 0.79, chord length 0.77 s. Set source to *input* to play with your own voice only. Pick another loop in *sample*, or load any WAV from `dust/audio`. *sample speed* below 1 slows the voice down (and lowers it), which gives slower, lower melodies.
-- **Pitch bend** follows the glide of the voice after each syllable, up to *bend range*. Jumps bigger than the range are treated as the next note, not as a bend. Set *midi bend range* to match your MIDI synth. Notes from the grid, loops and chord mode do not bend.
-- **Stickiness** stays on the previous note while the voice is within half a semitone plus the stickiness amount of it. Raise it if notes flicker; set 0 to turn it off.
-- **Loudness / vowel > filter** move the filter up to that many octaves; *vowel* works best with presets that have some resonance. *midi cc out* sends the same two measures as CCs on the melody channel (defaults: 11 expression, 74 brightness).
-- **Consonant drums:** turn PARAMS > consonant drums > drums *on*. Consonants darker than *kick / snare split* play the kick, up to 2.5 times the split the snare, above that the hat. On MIDI they go out as GM notes 36, 38 and 42 on the drum channel. They follow quantize.
-- **Key from voice:** speak or play for a while, then trigger PARAMS > expression > key from voice. The screen shows the key it chose (major or minor).
-- Choosing a synth preset sets the synth params and note length; tweak from there in PARAMS > synth.
-- Dry/wet crossfades between the input itself and the synth. While the script runs it mutes norns' own input monitor and the input send to the system reverb (restored when you leave the script), so dry/wet is the only way the input reaches the output.
-
-## Samples
-
-The `samples` folder holds four short mono loops (48 kHz WAV), trimmed and level-matched for notetalk:
-
-| File | Source | License |
-| --- | --- | --- |
-| `apollo11_eagle_landed.wav` | Apollo 11 lunar landing, 20 July 1969: air-to-ground radio, "Houston, Tranquility Base here. The Eagle has landed." 15 s, from [NASA historical sounds](https://www.nasa.gov/historical-sounds/) | Public domain (NASA material is generally not subject to copyright) |
-| `austen_reading.wav` | Jane Austen, *Sense and Sensibility*, chapter 18, read by Heather Barnett for LibriVox; from the [LibriSpeech](https://www.openslr.org/12/) corpus (198-209-0000) via [librosa/data](https://github.com/librosa/data), 14 s | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (LibriSpeech, Panayotov et al.) |
-| `japanese_akai_rosoku.wav` | Ogawa Mimei, *Akai Rōsoku to Ningyo* (The Red Candle and the Mermaid), read in Japanese by ekzemplaro for LibriVox ([archive.org](https://archive.org/details/akai_rosoku_um_librivox)), 18 s | Public domain (LibriVox recording and text) |
-| `crowd_chatter.wav` | "1 minute at the alexa mall in berlin" by thore, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:1_minute_at_the_alexa_mall_in_berlin.ogg), 20 s excerpt | Public domain (released by the author) |
+- norns or norns shield. The script is developed and tested on a shield.
+- Optional: a microphone or any line-level source in the norns input. A plain dynamic or condenser microphone needs a preamp first.
+- Optional: a 16x8 grid. Other sizes are not supported.
+- Optional: a MIDI synth.
 
 ## Install
 
-Copy the folder to `~/dust/code/notetalk` on norns, or deploy from a computer on the same network with `loitsu.sh` (needs `rsync` and SSH access to norns, user `we` by default):
+In [maiden](https://monome.org/docs/norns/maiden/) (`http://norns.local`, or `http://norns-shield.local`), type this in the matron REPL:
+
+```
+;install https://github.com/miiroseppanen/notetalk
+```
+
+Then restart norns with **SYSTEM > RESTART**, so that SuperCollider compiles the notetalk engine, and load the script from **SELECT > NOTETALK**.
+
+To deploy from a clone on your computer instead, use `loitsu.sh`. It needs `rsync` and SSH access to norns:
 
 ```bash
 ./loitsu.sh                 # defaults to norns-shield.local
@@ -130,7 +35,169 @@ Copy the folder to `~/dust/code/notetalk` on norns, or deploy from a computer on
 N_USER=we ./loitsu.sh 192.168.1.20
 ```
 
-The script copies the files and tries to load notetalk through maiden's REPL. After the first install (or any change to `lib/Engine_Notetalk.sc`) restart norns with SYSTEM > RESTART so the engine is recompiled, then load the script.
+It copies the files to `~/dust/code/notetalk` and, if it finds a maiden command line tool, loads the script. It never deletes files on norns. Restart norns after the first deploy and whenever `lib/Engine_Notetalk.sc` changes.
+
+## Quick start
+
+1. Load the script. The Japanese reading loops and plays C dorian chords on the *soft keys* preset, with some of the original voice mixed in.
+2. Speak into the input. Input and sample are both on by default, so your voice joins in. To play with your voice alone, set **PARAMS > source** to *input*.
+3. Watch the level at the top left. If it hardly moves when you speak, raise **PARAMS > input gain**.
+4. Turn **E2** until syllables trigger notes and background noise does not.
+5. Turn **E1** to go from chords to single notes, thirds, triads and so on.
+6. Hold **K1** and press **K3** to step through the synth presets.
+
+## Features
+
+- **Speech to notes.** Onset detection and pitch tracking run in SuperCollider. Each syllable becomes one note.
+- **Sample loops.** Analyse a looping WAV instead of the input, or both together. With dry/wet below 1 you hear the speech with its own harmony.
+- **Scales and key.** Chromatic, major, minor, dorian, mixolydian, pentatonic and minor pentatonic on any root. *Key from voice* picks the root and major or minor from what you have been saying.
+- **Harmony and chords.** Scale-aware intervals above each note, or chord mode with voice leading.
+- **Expression.** The glide of your voice bends the note, and loudness and vowel brightness move the filter. Both can go out over MIDI.
+- **Consonant drums.** Sounds with no pitch (s, t, k, breaths) can play kick, snare or hat.
+- **Built-in synth.** Up to 8 voices of saw/square, sub and 2-operator FM through a ladder filter, with reverb. Seven presets: classic, soft keys, pluck, pad, bass, bell, chip.
+- **MIDI out.** To any device and channel. Chords and drums can have channels of their own.
+- **Clock.** Notes can wait for the next 1/4, 1/8, 1/8T, 1/16 or 1/16T step of the norns clock (internal, MIDI, Link or crow).
+- **Grid.** An in-scale note field, "rhythm from voice, pitch from grid", four phrase loops, freeze and latch.
+
+## Controls
+
+What you change while speaking is on the keys and encoders. Everything else is in PARAMS.
+
+| Control | Action | With K1 held |
+| --- | --- | --- |
+| E1 | harmony: single, 3rd, 5th, triad, 7th, octave, power, open triad, chord | polyphony (1–8) |
+| E2 | sensitivity | note length (chord length in chord mode) |
+| E3 | octave down / up | dry/wet |
+| K2 | pedal note on / off | quantize on / off |
+| K3 | listen on / off (off = speech plays nothing) | next synth preset |
+| K2 + K3 | all notes off; stops loops, freeze and pedal | |
+
+Hold K1 for about a quarter of a second, until the bottom row turns white, and then turn or press. A shorter press opens the norns menu. K2 and K3 act when you release them.
+
+## Screen
+
+![The parts of the notetalk screen](docs/images/screen-annotated.png)
+
+- **Top row:** the source (microphone = input, reel = sample or both) and its level, a blink on every onset, the mode chips, the quantize division and the synth preset. The chips are `L` listen, `P` pedal, `F` freeze and `H` latch ("hold").
+- **Voice ribbon:** about the last four seconds. Scattered dim dots are the detected pitch, bars are the notes played. Newer notes are brighter, and the one sounding now is taller. Dotted lines mark the root. In chord mode the bars show the chord root.
+- **Right panel:** the last note or chord, one square per voice, and the root and scale. A bright square is a sounding voice, an outline is a free one, and a dim or dotted square is held by freeze or the pedal.
+- **Bottom row:** one shape per encoder: circle E1, square E2, triangle E3. The E2 meter shows the live input level, and the bright marker is the level that sound has to pass. Turning an encoder shows its exact value for a moment.
+
+| | |
+| --- | --- |
+| ![Single melody notes with a third above, quantized to eighths](docs/images/screen-melody.png) | ![Holding K1 inverts the bottom row](docs/images/screen-shift.png) |
+| **Melody.** Microphone input in C major with a 3rd above each note, quantized to 1/8. | **K1 held.** The bottom row turns white and shows polyphony, chord length and dry/wet. |
+| ![Pedal note as a solid line and frozen chord as dashed lines](docs/images/screen-pedal-freeze.png) | ![Chord mode](docs/images/screen-chord.png) |
+| **Pedal and freeze.** The solid line is the pedal note, the dashed lines are a frozen chord, and speech plays on top. | **Chord mode.** The state the script starts in, following the bundled Japanese reading. |
+
+When consonant drums are on, they appear as ticks along the top edge of the ribbon: short = hat, medium = snare, long = kick.
+
+<sub>The pictures are drawn by the script's own screen and grid code, run on a computer with the bundled samples as input.</sub>
+
+## Grid
+
+![The 16x8 grid while a phrase loop plays](docs/images/grid.png)
+
+The grid is for playing. All settings stay in PARAMS.
+
+**Rows 1–7: note field.** Only notes of the current scale. Columns step up the scale and each row starts one octave above the row below it. The bottom left key is the root at or below *lowest note*. Roots are brighter, and played notes flash.
+
+- **Tap** a note to play it, with the current harmony.
+- **Hold** one or more notes and speak: speech gives only the rhythm, and each syllable plays the next held note in turn.
+
+**Row 8: loops and modes.**
+
+| Key | Action |
+| --- | --- |
+| 1–4 | phrase loops A–D, see below |
+| 13 FREEZE | hold the last chord as a drone. Speech plays on top with the voices that are left. |
+| 14 LATCH | notes ring until the next note |
+| 15 LISTEN | lit = speech plays notes, dark = speech is ignored (same as K3) |
+| 16 PANIC | all notes off, loops and freeze stop. A pedal note comes back on its next period; K2 + K3 stops that too. |
+
+**Phrase loops**
+
+- *Empty slot:* hold the key and speak or tap notes. Release it to start the loop. The length is rounded up to whole bars, and the loop starts on the next bar.
+- *Full slot:* tap to play or stop. Hold for a second and release to clear.
+- *Transpose:* hold a full slot and tap a note. The phrase then starts from that note.
+
+Loops record notes, not audio. They are not saved with PSETs.
+
+## Playing modes
+
+### Harmony
+
+E1 adds notes above the one you speak. They follow the scale, so a 3rd in C major is E above C but F above D. Harmony never uses more notes than there are free voices.
+
+### Chord mode
+
+The last E1 position. Your pitch picks a step of the scale and notetalk plays the triad on it: in C major that is C, Dm, Em, F, G, Am or Bdim. Each chord is voiced close to the previous one, so the voices move as little as possible. It rings until the next chord or for *chord length*, and speaking the same chord again keeps it ringing. With four or more free voices the root is added below as a bass note.
+
+Try it with the *pad* preset and quantize on.
+
+### Pedal note
+
+K2 starts a long low note under everything, struck again every *pedal period* (one bar by default). With *pedal note* on *follow* it takes the root of the last chord, or the last note. *Key root* and *key fifth* stay put. It uses one voice, so raise polyphony to 5 or more in chord mode.
+
+### Voice as a controller
+
+- **Pitch bend.** After a syllable starts, the note follows the glide of your voice up to *bend range*. A bigger jump counts as the next note. Notes from the grid, loops and chord mode do not bend. Set *midi bend range* to match your synth.
+- **Filter.** *loudness > filter* and *vowel > filter* move the filter by up to that many octaves. A dark "oo" closes it and a bright "ee" opens it.
+- **MIDI CC.** *midi cc out* sends loudness (CC 11) and vowel (CC 74) on the melody channel.
+- **Stickiness** keeps the previous note while your voice stays near it, so notes do not flicker.
+
+### Consonant drums
+
+Turn on **PARAMS > drums**. Dark consonants play the kick, brighter ones the snare and the brightest the hat. *kick / snare split* sets the border. Over MIDI they are GM notes 36, 38 and 42.
+
+### Key from voice
+
+Speak or play for a while and trigger **PARAMS > key from voice**. notetalk sets the root and scale (major or minor) that fit best and shows its choice on the screen.
+
+## Params
+
+Defaults are in parentheses.
+
+| Section | Params |
+| --- | --- |
+| source | source: input / sample / input + sample (input + sample), sample, sample speed (1x), restart sample, input gain (1x) |
+| mix | dry/wet (0.79; 0 = input only, 1 = synth only), reverb, reverb size (0.7) |
+| detection | sensitivity (0.5), pitch confidence (0.6), pitch window (80 ms), min note gap (100 ms), lowest / highest input hz (60 / 800) |
+| pitch | transpose (0 st), scale (dorian), root (C), lowest / highest note (C2 / C6), test note |
+| expression | stickiness (0.2), bend range (2 st, 0 = off), bend smoothing (0.04 s), loudness > filter (0.5 oct), vowel > filter (1 oct), midi cc out (off), loudness cc (11), vowel cc (74), midi bend range (2 st), key from voice |
+| consonant drums | drums (off), kick / snare split (1800 hz), drum level (0.7), drum midi channel (10) |
+| timing | quantize (off). Tempo and sync source are in PARAMS > CLOCK. |
+| voices | polyphony (4), harmony (chord), harmony level (0.94), chord length (0.77 s), note length, output: synth / midi / synth + midi (synth), midi device, midi channel (1), chord midi channel (same) |
+| pedal note | pedal period: 1 beat – 8 bars (1 bar), pedal note: follow / key root / key fifth (follow), pedal level (0.5) |
+| synth | preset (soft keys), level, saw > square, detune, sub, analog > fm, fm amount, fm ratio, cutoff, resonance, filter env, attack, decay, sustain, release, stereo spread |
+
+Choosing a synth preset also sets reverb and note length. Tweak from there.
+
+## Troubleshooting
+
+| Problem | Try |
+| --- | --- |
+| The script stays on "loading" or reports a missing engine | Restart with SYSTEM > RESTART. If it stays, look for a second `Engine_Notetalk.sc` under `~/dust/code`: duplicates stop SuperCollider from starting. |
+| No notes when you speak | Check that `L` is lit (K3) and that *source* includes the input. Raise *input gain*, then sensitivity (E2). |
+| Background noise plays notes | Lower sensitivity. |
+| Syllables are missed | Raise sensitivity. It gets much more sensitive above about 75%. Then lower *min note gap*. |
+| Notes land on random pitches | Raise *pitch confidence*. |
+| Notes flicker between two pitches | Raise *stickiness*. |
+| You only hear the synth, or only the voice | Set dry/wet with K1 + E3. notetalk mutes the norns input monitor while it runs, so this is the only way the input reaches the output. |
+| Speech is too fast or too high | Lower *sample speed*, which slows a sample down and lowers its pitch. |
+
+Lua errors show in maiden. For SuperCollider errors, see the SC tab in maiden or run `journalctl -f` over SSH.
+
+## Samples
+
+The `samples` folder holds four short mono loops (48 kHz WAV), trimmed and level-matched for notetalk. Pick one, or any WAV under `dust/audio`, in **PARAMS > sample**.
+
+| File | Source | License |
+| --- | --- | --- |
+| `apollo11_eagle_landed.wav` | Apollo 11 lunar landing, 20 July 1969: air-to-ground radio, "Houston, Tranquility Base here. The Eagle has landed." 15 s, from [NASA historical sounds](https://www.nasa.gov/historical-sounds/) | Public domain (NASA material is generally not subject to copyright) |
+| `austen_reading.wav` | Jane Austen, *Sense and Sensibility*, chapter 18, read by Heather Barnett for LibriVox; from the [LibriSpeech](https://www.openslr.org/12/) corpus (198-209-0000) via [librosa/data](https://github.com/librosa/data), 14 s | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (LibriSpeech, Panayotov et al.) |
+| `japanese_akai_rosoku.wav` | Ogawa Mimei, *Akai Rōsoku to Ningyo* (The Red Candle and the Mermaid), read in Japanese by ekzemplaro for LibriVox ([archive.org](https://archive.org/details/akai_rosoku_um_librivox)), 18 s | Public domain (LibriVox recording and text) |
+| `crowd_chatter.wav` | "1 minute at the alexa mall in berlin" by thore, [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:1_minute_at_the_alexa_mall_in_berlin.ogg), 20 s excerpt | Public domain (released by the author) |
 
 ## Files
 
@@ -145,12 +212,9 @@ lib/presets.lua          synth presets
 lib/grid_ui.lua          16x8 grid
 lib/screen_ui.lua        128x64 screen
 samples/                 bundled sample loops
+docs/images/             pictures for this README
 loitsu.sh                deploy script
 ```
-
-## Debugging
-
-Open maiden (`http://norns.local`, or `norns-shield.local`) to see Lua errors. For SuperCollider errors, SSH in and run `journalctl -f`.
 
 ## Related work
 
