@@ -113,7 +113,7 @@ The grid is for playing. All settings stay in PARAMS.
 | 13 FREEZE | hold the last chord as a drone. Speech plays on top with the voices that are left. |
 | 14 LATCH | notes ring until the next note |
 | 15 LISTEN | lit = speech plays notes, dark = speech is ignored (same as K3) |
-| 16 PANIC | all notes off, loops and freeze stop. A pedal note comes back on its next period; K2 + K3 stops that too. |
+| 16 PANIC | all notes off; stops loops, freeze and pedal (same as K2 + K3) |
 
 **Phrase loops**
 

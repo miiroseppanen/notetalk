@@ -51,6 +51,7 @@ local shift = false
 local initialized = false
 local last_quantize = nil
 local keys_down = { false, false, false }
+local panic               -- all notes off, defined with the keys below
 local combo_used = false   -- K2+K3 was pressed together; skip the single-key action
 
 -- Onsets frames are 512 samples at 48 kHz.
@@ -546,7 +547,7 @@ function init()
   audio.level_monitor(0)
   audio.level_monitor_rev(0)
 
-  gridui = GridUI.new({ play = play_note, voices = voices })
+  gridui = GridUI.new({ play = play_note, voices = voices, panic = function() panic() end })
   ui = ScreenUI.new({
     pedal = pedal,
     detector = detector,
@@ -595,7 +596,8 @@ function enc(n, d)
   end
 end
 
-local function panic()
+-- K2 + K3 and the grid's PANIC key
+function panic()
   pedal_stop()
   release_chord()
   chord.notes = nil

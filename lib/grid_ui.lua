@@ -16,8 +16,8 @@
 --           14   LATCH   notes ring until the next note
 --           15   LISTEN  lit = speech plays notes; off = speech is ignored
 --                        (loops, taps and freeze keep going)
---           16   PANIC   all notes off, stop loops, release freeze
---           (FREEZE = norns K2, LISTEN = K3, PANIC = K2 + K3)
+--           16   PANIC   all notes off, stop loops, release freeze and pedal
+--           (LISTEN = norns K3, PANIC = K2 + K3)
 
 local Scales = include("lib/scales")
 
@@ -34,10 +34,12 @@ local BAR = 4            -- beats
 
 -- opts.play(note, vel, source): plays a note that is on the scale
 -- opts.voices: the voice allocator (freeze / latch / all_off)
+-- opts.panic(): stops everything, including the pedal; calls GridUI:panic()
 function GridUI.new(opts)
   local self = setmetatable({}, GridUI)
   self.play = opts.play
   self.voices = opts.voices
+  self.on_panic = opts.panic
   self.freeze = false
   self.latch = false
   self.listen = true
@@ -144,7 +146,7 @@ function GridUI:panic()
   self.dirty = true
 end
 
--- FREEZE and LISTEN are also on norns K2 / K3
+-- LISTEN is also on norns K3
 function GridUI:toggle_freeze()
   self.freeze = not self.freeze
   if self.freeze and self.last_chord then
@@ -272,7 +274,7 @@ function GridUI:key(x, y, z)
     elseif x == X_LISTEN then
       self:toggle_listen()
     elseif x == X_PANIC then
-      self:panic()
+      self.on_panic()
     end
     self.dirty = true
   end
